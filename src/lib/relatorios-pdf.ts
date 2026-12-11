@@ -4,7 +4,7 @@ import { emissaoBrasil, type RelatorioExportacao } from "./relatorios-exportacao
 
 export function criarPDFRelatorio(relatorio: RelatorioExportacao) {
   const doc = new jsPDF({ orientation: relatorio.orientacao, unit: "mm", format: "a4", compress: true });
-  doc.setProperties({ title: relatorio.titulo, author: "Polo de Ciência e Tecnologia - São Brás", creator: "Sistema do Polo Digital", subject: "Relatório de frequência" });
+  doc.setProperties({ title: relatorio.titulo, author: "Polo de Ciência e Tecnologia - São Brás", creator: "Sistema do Polo Digital", subject: relatorio.tipo === "certificados" ? "Entrega de certificados" : "Relatório de frequência" });
   doc.setCreationDate(new Date(relatorio.emitidoEm));
   const margem = 14;
   const largura = doc.internal.pageSize.getWidth();
@@ -46,10 +46,10 @@ export function criarPDFRelatorio(relatorio: RelatorioExportacao) {
   }
 
   doc.setFont("helvetica", "bold").setFontSize(10).setTextColor(23, 55, 106);
-  doc.text("Filtros aplicados", margem, y);
+  doc.text(relatorio.tipo === "certificados" ? "Critério de aprovação" : "Filtros aplicados", margem, y);
   y += 6;
   relatorio.filtros.forEach((filtro) => texto(filtro));
-  texto("Frequência = presenças / (presenças + faltas). Os percentuais consideram somente os registros incluídos pelos filtros.", 7.5);
+  texto(relatorio.metodologia ?? "Frequência = presenças / (presenças + faltas). Os percentuais consideram somente os registros incluídos pelos filtros.", 7.5);
   y += 4;
 
   for (const grafico of relatorio.graficos) {
@@ -92,7 +92,32 @@ export function criarPDFRelatorio(relatorio: RelatorioExportacao) {
     y += 4;
   }
 
-  for (const tabela of relatorio.tabelas) {
+  const fundoTurma: [number, number, number] = [74, 85, 99];
+  for (const [indice, tabela] of relatorio.tabelas.entries()) {
+    if (relatorio.tipo === "certificados") {
+      if (indice > 0) {
+        doc.addPage();
+        y = fimCabecalho + 7;
+      }
+      autoTable(doc, {
+        startY: y,
+        head: [
+          [{ content: `Turma: ${tabela.titulo}`, colSpan: 2, styles: { fillColor: fundoTurma, fontSize: 11 } }],
+          ...(tabela.subtitulo ? [[{ content: tabela.subtitulo, colSpan: 2, styles: { fillColor: fundoTurma } }]] : []),
+          tabela.colunas,
+        ],
+        body: tabela.linhas.length ? tabela.linhas : [[{ content: "Nenhum aluno aprovado por frequência nesta turma.", colSpan: 2 }]],
+        margin: { top: fimCabecalho + 5, bottom: 18, left: margem, right: margem },
+        rowPageBreak: "avoid",
+        theme: "grid",
+        styles: { font: "helvetica", fontSize: 10, cellPadding: 2, lineColor: [164, 191, 218], lineWidth: 0.2, textColor: [23, 37, 57] },
+        headStyles: { fillColor: [47, 110, 164], textColor: 255 },
+        bodyStyles: { minCellHeight: 9 },
+        alternateRowStyles: { fillColor: [230, 240, 250] },
+        columnStyles: { 0: { cellWidth: util * 0.55 }, 1: { cellWidth: util * 0.45 } },
+      });
+      continue;
+    }
     espaco(tabela.linhas.length <= 10 ? 20 + tabela.linhas.length * 10 : 35);
     doc.setFont("helvetica", "bold").setFontSize(11).setTextColor(23, 55, 106);
     doc.text(tabela.titulo, margem, y);

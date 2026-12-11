@@ -29,7 +29,7 @@ export const CONFIGURACAO_PADRAO: ConfiguracaoRelatorio = {
   orientacao: "portrait",
 };
 
-export type TabelaRelatorio = { titulo: string; colunas: string[]; linhas: (string | number)[][] };
+export type TabelaRelatorio = { titulo: string; subtitulo?: string; colunas: string[]; linhas: (string | number)[][] };
 export type GraficoRelatorio = {
   id: TipoGrafico;
   titulo: string;
@@ -37,9 +37,11 @@ export type GraficoRelatorio = {
   itens: { rotulo: string; presencas: number; faltas: number }[];
 };
 export type RelatorioExportacao = {
+  tipo?: "certificados";
   titulo: string;
   emitidoEm: string;
   filtros: string[];
+  metodologia?: string;
   orientacao: "portrait" | "landscape";
   tabelas: TabelaRelatorio[];
   graficos: GraficoRelatorio[];
@@ -75,7 +77,7 @@ export function gerarCSVRelatorio(relatorio: RelatorioExportacao) {
   const linhas: (string | number)[][] = [["Relatório", "Emissão (America/Bahia)", "Filtros", "Bloco", ...campos]];
   for (const tabela of relatorio.tabelas) {
     for (const linha of tabela.linhas) {
-      linhas.push([relatorio.titulo, emissaoBrasil(relatorio.emitidoEm), relatorio.filtros.join(" | "), tabela.titulo,
+      linhas.push([relatorio.titulo, emissaoBrasil(relatorio.emitidoEm), relatorio.filtros.join(" | "), [tabela.titulo, tabela.subtitulo].filter(Boolean).join(" · "),
         ...campos.map((campo) => {
           const indice = tabela.colunas.indexOf(campo);
           return indice === -1 ? "" : linha[indice] ?? "";

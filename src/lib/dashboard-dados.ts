@@ -17,7 +17,7 @@ export async function carregarDadosDashboard(signal: AbortSignal): Promise<Dados
   const [alunos, cursos, turmas, matriculas, presencas, operadores] = await Promise.all([
     todos("alunos", "id, nome_completo, criado_em, status_estudante, idade, data_nascimento, bairro, municipio"),
     todos("cursos", "id, titulo"),
-    todos("turmas", "id, nome, curso_id, status, turno, horario, vagas, dias_semana, data_hora_inicio"),
+    todos("turmas", "id, nome, curso_id, status, turno, horario, vagas, dias_semana, data_hora_inicio, criado_em, data_encerramento"),
     todos("matriculas", "id, aluno_id, curso_id, turma_id, data_matricula, encerrada_em, desistiu_em"),
     todos("presencas", "id, aluno_id, curso_id, turma_id, data_hora, status, metodo, operador_id"),
     todos("operadores", "id, nome"),

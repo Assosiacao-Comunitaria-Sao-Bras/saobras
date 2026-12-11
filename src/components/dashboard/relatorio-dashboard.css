@@ -48,12 +48,19 @@
 .dashboard-bi .bi-report-table-title{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
 .dashboard-bi .bi-report-table-title h3{margin:0}
 .dashboard-bi .bi-report-table-title>span{font-size:10px;color:#647890}
+.dashboard-bi .bi-report-table-title p{margin:4px 0 0;font-size:10px;color:#647890;overflow-wrap:anywhere}
 .dashboard-bi .bi-report-table-scroll{overflow:auto;border:1px solid #e0e7ef;border-radius:5px;max-height:700px}
 .dashboard-bi .bi-report-paper table{border-collapse:collapse;width:100%;min-width:450px;font-size:10px;background:#fff;color:#233b57}
 .dashboard-bi .bi-report-paper th{padding:10px;text-align:left;background:#17376a;color:#fff;white-space:normal;font-size:9px;letter-spacing:0;text-transform:none}
 .dashboard-bi .bi-report-paper td{padding:9px 10px;border-bottom:1px solid #e7edf4;color:#233b57;vertical-align:top;overflow-wrap:anywhere;max-width:250px}
 .dashboard-bi .bi-report-paper tbody tr:nth-child(even){background:#f5f8fc}
 .dashboard-bi .bi-report-paper tbody tr:hover{background:#eef4fb}
+.dashboard-bi .bi-report-table-certificados table{min-width:0;table-layout:fixed}
+.dashboard-bi .bi-report-table-certificados th:first-child{width:55%}
+.dashboard-bi .bi-report-table-certificados th{background:#2f6ea4}
+.dashboard-bi .bi-report-table-certificados td{height:32px;border-color:#a4bfda}
+.dashboard-bi .bi-report-table-certificados td+td{border-left:1px solid #a4bfda}
+.dashboard-bi .bi-report-table-certificados tbody tr:nth-child(odd){background:#e6f0fa}
 .dashboard-bi .bi-report-pagination{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font-size:10px;color:#637890;margin-top:10px}
 .dashboard-bi .bi-report-pagination>div{display:flex;align-items:center;gap:8px}
 .dashboard-bi .bi-report-pagination button{background:#fff;border-color:#d8e1ed;color:#284768;min-height:28px;padding:4px}

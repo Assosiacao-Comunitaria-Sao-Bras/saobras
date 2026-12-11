@@ -9,6 +9,7 @@ export type CursoDashboard = { id: string; titulo: string };
 export type TurmaDashboard = {
   id: string; nome: string; curso_id: string; status?: string | null;
   turno?: string | null; horario?: string | null; vagas?: number | null;
+  criado_em?: string | null; data_encerramento?: string | null;
 };
 export type MatriculaDashboard = {
   id: string; aluno_id: string; curso_id: string; turma_id?: string | null;
@@ -93,6 +94,26 @@ function faixaId(idade: number | null) {
   return idade === null ? "nao-informada" : idade < 18 ? "0-17" : idade < 30 ? "18-29" : idade < 60 ? "30-59" : "60+";
 }
 function unicos<T extends { id: string }>(itens: T[]): T[] { return [...new Map(itens.map((i) => [i.id, i])).values()]; }
+export function consolidarChamadas(
+  registros: PresencaDashboard[],
+  agora: Date,
+  incluir: (registro: PresencaDashboard, dia: string) => boolean,
+) {
+  const chamadas = new Map<string, { registro: PresencaDashboard; dia: string; instante: number }>();
+  for (const registro of unicos(registros)) {
+    const instante = new Date(registro.data_hora).getTime();
+    const dia = diaDashboard(registro.data_hora);
+    if (!dia || !Number.isFinite(instante) || instante > agora.getTime() || !incluir(registro, dia)) continue;
+    const chave = `${registro.aluno_id}:${registro.turma_id ? `t:${registro.turma_id}` : `c:${registro.curso_id}`}:${dia}`;
+    const anterior = chamadas.get(chave);
+    if (!anterior || instante > anterior.instante ||
+      (instante === anterior.instante && registro.id > anterior.registro.id)) {
+      chamadas.set(chave, { registro, dia, instante });
+    }
+  }
+  return [...chamadas.values()];
+}
+
 function contar(registros: PresencaDashboard[]) {
   let presencas = 0, faltas = 0;
   for (const registro of registros) {
@@ -140,24 +161,15 @@ export function analisarDashboard(dados: DadosDashboard, filtros: FiltrosDashboa
   const noPeriodo = (dia: string) => !!dia && datasValidas && (!filtros.dataInicio || dia >= filtros.dataInicio) && (!filtros.dataFim || dia <= filtros.dataFim);
   // One attendance per learner, class (or legacy course) and Bahia calendar day.
   // Resolve corrections before operator/method filters so an obsolete value cannot reappear.
-  const chamadas = new Map<string, PresencaDashboard>();
-  for (const registro of unicos(dados.presencas)) {
-    const instante = new Date(registro.data_hora).getTime();
-    const dia = diaDashboard(registro.data_hora);
-    if (!Number.isFinite(instante) || instante > agora.getTime() || !noPeriodo(dia)) continue;
-    if (!correspondeAcademico(registro.curso_id, registro.turma_id)) continue;
-    const chave = `${registro.aluno_id}:${registro.turma_id ? `t:${registro.turma_id}` : `c:${registro.curso_id}`}:${dia}`;
-    const anterior = chamadas.get(chave);
-    if (!anterior || instante > new Date(anterior.data_hora).getTime() ||
-      (instante === new Date(anterior.data_hora).getTime() && registro.id > anterior.id)) chamadas.set(chave, registro);
-  }
+  const chamadas = consolidarChamadas(dados.presencas, agora, (registro, dia) =>
+    noPeriodo(dia) && correspondeAcademico(registro.curso_id, registro.turma_id));
   const pertenceAtiva = (registro: PresencaDashboard, matriculas: MatriculaDashboard[]) => matriculas.some((m) => {
     if (!ativa(m)) return false;
     const corresponde = m.turma_id ? m.turma_id === registro.turma_id : m.curso_id === registro.curso_id;
     const inicio = m.data_matricula ? diaDashboard(m.data_matricula) : "";
     return corresponde && (!inicio || diaDashboard(registro.data_hora) >= inicio);
   });
-  const registrosConsulta = [...chamadas.values()].filter((p) =>
+  const registrosConsulta = chamadas.map(({ registro }) => registro).filter((p) =>
     (!filtros.operadorId || p.operador_id === filtros.operadorId) &&
     (!filtros.metodo || p.metodo === filtros.metodo) &&
     (filtros.escopo !== "ativos" || pertenceAtiva(p, matriculasPorAluno.get(p.aluno_id) ?? [])));

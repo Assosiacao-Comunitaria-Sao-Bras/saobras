@@ -7,6 +7,7 @@ import { carregarDadosDashboard } from "@/lib/dashboard-dados";
 import { montarRelatorioDashboard } from "@/lib/dashboard-relatorio";
 import { CONFIGURACAO_PADRAO, type ConfiguracaoRelatorio } from "@/lib/relatorios-exportacao";
 import { DonutSituacoes, ComparativoCursos, EvolucaoMensal, MapaCalor } from "./GraficosDashboard";
+import { CertificadosDashboard } from "./CertificadosDashboard";
 import { RelatorioDashboard } from "./RelatorioDashboard";
 import "./dashboard.css";
 
@@ -28,14 +29,15 @@ export default function DashboardClient() {
   const [erro, setErro] = useState("");
   const [revisao, setRevisao] = useState(0);
   const [atualizado, setAtualizado] = useState("");
-  const [aba, setAba] = useState<"visao" | "alunos" | "relatorio">("visao");
+  const [aba, setAba] = useState<"visao" | "alunos" | "relatorio" | "certificados">("visao");
   const [pagina, setPagina] = useState(0);
   const [configuracao, setConfiguracao] = useState<ConfiguracaoRelatorio>({ ...CONFIGURACAO_PADRAO, titulo: "Relatório de gestão · São Brás", graficos: ["distribuicao", "cursos"] });
   const [fundo, setFundo] = useState("sistema");
   useEffect(() => {
     // Restore browser-only preferences after hydration.
+    const view = new URLSearchParams(window.location.search).get("view");
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (new URLSearchParams(window.location.search).get("view") === "relatorio") setAba("relatorio");
+    if (view === "relatorio" || view === "certificados") setAba(view);
     try { const salvo = localStorage.getItem("saobras-dashboard-fundo"); if (salvo === "light" || salvo === "dark") setFundo(salvo); } catch { /* Preferência opcional. */ }
   }, []);
   useEffect(() => {
@@ -69,17 +71,17 @@ export default function DashboardClient() {
   ];
   return <div className="dashboard-bi" data-fundo={fundo}>
     <header className="bi-heading"><div><div className="bi-eyebrow"><span />INTELIGÊNCIA DE GESTÃO</div><h1>Dashboard Interativo</h1><p>Explore os dados da instituição e transforme sua análise em relatório.</p></div><div className="bi-heading-actions"><div className="bi-theme" role="group" aria-label="Fundo do dashboard">{[["sistema", "Sistema"], ["light", "Claro"], ["dark", "Escuro"]].map(([id, nome]) => <button key={id} type="button" aria-pressed={fundo === id} onClick={() => { setFundo(id); try { localStorage.setItem("saobras-dashboard-fundo", id); } catch { /* Sem armazenamento. */ } }}>{id === "light" ? <Sun size={14} /> : id === "dark" ? <Moon size={14} /> : null}{nome}</button>)}</div><button className="bi-button" disabled={carregando} onClick={() => { setCarregando(true); setErro(""); setRevisao(r => r + 1); }}><RefreshCw size={16} className={carregando ? "bi-spin" : ""} />Atualizar</button><button className="bi-button bi-primary" onClick={() => setAba("relatorio")}><FileText size={16} />Criar relatório</button></div></header>
-    <section className="bi-filter-panel" aria-label="Filtros do dashboard e relatório"><div className="bi-filter-title"><span><SlidersHorizontal size={17} />Filtros da análise</span><button type="button" onClick={() => { setFiltros(FILTROS_DASHBOARD_PADRAO); setPagina(0); }}><RotateCcw size={14} />Limpar filtros</button></div>
+    {aba !== "certificados" && <section className="bi-filter-panel" aria-label="Filtros do dashboard e relatório"><div className="bi-filter-title"><span><SlidersHorizontal size={17} />Filtros da análise</span><button type="button" onClick={() => { setFiltros(FILTROS_DASHBOARD_PADRAO); setPagina(0); }}><RotateCcw size={14} />Limpar filtros</button></div>
       <div className="bi-filters"><Campo nome="Pesquisar aluno"><div className="bi-search"><Search size={16} /><input value={filtros.busca} onChange={e => alterar({ busca: e.target.value })} placeholder="Nome do aluno…" /></div></Campo><MultiFiltro nome="Cursos" itens={dados?.cursos.map(c => ({ id: c.id, nome: c.titulo })) ?? []} valor={filtros.cursoIds} onChange={cursoIds => alterar({ cursoIds, turmaIds: [] })} /><MultiFiltro nome="Turmas" itens={turmasDisponiveis} valor={filtros.turmaIds} onChange={turmaIds => alterar({ turmaIds })} /><Campo nome="Visão dos dados"><select value={filtros.escopo} onChange={e => alterar({ escopo: e.target.value as FiltrosDashboard["escopo"] })}><option value="historico">Histórico completo</option><option value="ativos">Matrículas ativas</option></select></Campo></div>
       <div className="bi-period"><span>Período das chamadas</span><div className="bi-shortcuts"><button onClick={() => periodo(null)}>Todo o período</button><button onClick={() => periodo(7)}>7 dias</button><button onClick={() => periodo(30)}>30 dias</button><button onClick={() => periodo(90)}>90 dias</button></div><Campo nome="De"><input type="date" value={filtros.dataInicio} onChange={e => alterar({ dataInicio: e.target.value })} /></Campo><Campo nome="Até"><input type="date" value={filtros.dataFim} onChange={e => alterar({ dataFim: e.target.value })} /></Campo></div>
       <details className="bi-advanced"><summary>Mais filtros <span>· situação, idade, localização e chamadas</span></summary><div className="bi-filters bi-advanced-grid"><Campo nome="Situação do aluno"><select value={filtros.statusAluno} onChange={e => alterar({ statusAluno: e.target.value as FiltrosDashboard["statusAluno"] })}><option value="">Todas as situações</option>{SITUACOES_DASHBOARD.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}</select></Campo><Campo nome="Frequência mínima"><select value={filtros.frequenciaMinima} onChange={e => alterar({ frequenciaMinima: Number(e.target.value) as 30 | 40 })}><option value="30">30% ou mais</option><option value="40">40% ou mais</option></select></Campo><Campo nome="Situação da turma"><select value={filtros.situacaoTurma} onChange={e => alterar({ situacaoTurma: e.target.value })}><option value="">Todas</option>{[...new Set(dados?.turmas.map(t => t.status).filter((s): s is string => !!s))].map(s => <option key={s}>{s}</option>)}</select></Campo><Campo nome="Turno"><select value={filtros.turno} onChange={e => alterar({ turno: e.target.value })}><option value="">Todos</option>{valores("turno").map(v => <option key={v}>{v}</option>)}</select></Campo><Campo nome="Faixa etária"><select value={filtros.faixaEtaria} onChange={e => alterar({ faixaEtaria: e.target.value })}><option value="">Todas</option>{FAIXAS_ETARIAS_DASHBOARD.map(f => <option key={f.id} value={f.id}>{f.label}</option>)}</select></Campo>{(["municipio", "bairro"] as const).map(c => <Campo key={c} nome={c === "bairro" ? "Bairro" : "Município"}><select value={filtros[c]} onChange={e => alterar({ [c]: e.target.value })}><option value="">Todos</option>{valores(c).map(v => <option key={v}>{v}</option>)}</select></Campo>)}<Campo nome="Operador da chamada"><select value={filtros.operadorId} onChange={e => alterar({ operadorId: e.target.value })}><option value="">Todos</option>{dados?.operadores.map(o => <option key={o.id} value={o.id}>{o.nome}</option>)}</select></Campo><Campo nome="Método de registro"><select value={filtros.metodo} onChange={e => alterar({ metodo: e.target.value })}><option value="">Todos</option>{valores("metodo").map(v => <option key={v}>{v}</option>)}</select></Campo></div></details>
       <div className="bi-filter-foot"><p>Filtros aplicados automaticamente. As datas recortam as chamadas; cadastros e matrículas representam o grupo selecionado. A situação da matrícula é a atual.</p>{chips.length > 0 && <div className="bi-chips">{chips.map((c, i) => <button key={i} onClick={c.limpar} aria-label={`Remover filtro ${c.label}`}>{c.label}<span aria-hidden="true">×</span></button>)}</div>}</div>
-    </section>
-    <div className="bi-tabbar"><div role="tablist" aria-label="Visões da análise">{([["visao", "Visão geral", BarChart3], ["alunos", "Alunos e turmas", Users], ["relatorio", "Relatório e exportação", FileText]] as const).map(([id, label, Icon]) => <button key={id} role="tab" id={`tab-${id}`} aria-controls={`panel-${id}`} aria-selected={aba === id} onClick={() => setAba(id)}><Icon size={17} />{label}</button>)}</div><span>{atualizado ? `Atualizado às ${new Date(atualizado).toLocaleTimeString("pt-BR", { timeZone: "America/Bahia", hour: "2-digit", minute: "2-digit" })}` : "Carregando dados…"}</span></div>
-    {dataInvalida && <div className="bi-error" role="alert">A data inicial deve ser anterior ou igual à data final.</div>}
+    </section>}
+    <div className="bi-tabbar"><div role="tablist" aria-label="Visões da análise">{([["visao", "Visão geral", BarChart3], ["alunos", "Alunos e turmas", Users], ["relatorio", "Relatório e exportação", FileText], ["certificados", "Certificados", GraduationCap]] as const).map(([id, label, Icon]) => <button key={id} role="tab" id={`tab-${id}`} aria-controls={`panel-${id}`} aria-selected={aba === id} onClick={() => setAba(id)}><Icon size={17} />{label}</button>)}</div><span>{atualizado ? `Atualizado às ${new Date(atualizado).toLocaleTimeString("pt-BR", { timeZone: "America/Bahia", hour: "2-digit", minute: "2-digit" })}` : "Carregando dados…"}</span></div>
+    {aba !== "certificados" && dataInvalida && <div className="bi-error" role="alert">A data inicial deve ser anterior ou igual à data final.</div>}
     {erro && <div className="bi-error" role="alert">{erro} Os indicadores e a exportação ficam indisponíveis até uma consulta completa.</div>}
     {carregando && <div className="bi-loading" role="status"><RefreshCw size={22} className="bi-spin" />Reunindo cadastros, matrículas e chamadas…</div>}
-    {!indisponivel && analise && aba !== "relatorio" && <div role="tabpanel" id={`panel-${aba}`} aria-labelledby={`tab-${aba}`}>
+    {!indisponivel && analise && (aba === "visao" || aba === "alunos") && <div role="tabpanel" id={`panel-${aba}`} aria-labelledby={`tab-${aba}`}>
       <div className="bi-kpis">{[
         ["Cadastros no recorte", analise.kpis.totalCadastrados, "Pessoas únicas, incluindo inativas", Users, "blue"],
         ["Alunos atendidos", analise.kpis.alunosAtendidos, "Com matrícula registrada no histórico", GraduationCap, "violet"],
@@ -92,6 +94,7 @@ export default function DashboardClient() {
       </>}
     </div>}
     {aba === "relatorio" && <div role="tabpanel" id="panel-relatorio" aria-labelledby="tab-relatorio"><RelatorioDashboard relatorio={relatorio} configuracao={configuracao} onChange={setConfiguracao} indisponivel={indisponivel} /></div>}
-    <footer className="bi-footer">Uma pessoa é contada uma vez por indicador. Frequência = presenças ÷ chamadas válidas; ausência de chamadas não significa falta. Horários em America/Bahia.</footer>
+    {aba === "certificados" && <div role="tabpanel" id="panel-certificados" aria-labelledby="tab-certificados"><CertificadosDashboard dados={dados} indisponivel={carregando || !!erro || !dados} /></div>}
+    {aba !== "certificados" && <footer className="bi-footer">Uma pessoa é contada uma vez por indicador. Frequência = presenças ÷ chamadas válidas; ausência de chamadas não significa falta. Horários em America/Bahia.</footer>}
   </div>;
 }
